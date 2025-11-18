@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>네비게이션</title>
+    <style>
+        body { margin: 0; font-family: 'Noto Sans KR', sans-serif; }
+        #map { width: 100%; height: 100vh; }
+        .info-box {
+            position: absolute; top: 20px; left: 20px; z-index: 10;
+            background: white; padding: 15px; border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            width: 300px;
+        }
+        .guide-text { color: #666; font-size: 14px; margin-bottom: 10px; }
+        .result-text { font-weight: bold; color: #333; font-size: 18px; }
+        button {
+            margin-top: 10px; width: 100%; padding: 10px;
+            background: #fee500; border: none; border-radius: 4px;
+            cursor: pointer; font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="info-box">
+    <h3>📍네비게이션</h3>
+    <div id="guide" class="guide-text">지도에서 <b>출발지</b>를 클릭해주세요.</div>
+    <div id="result" class="result-text"></div>
+    <button onclick="resetMap()">초기화</button>
+</div>
+
+<div id="map"></div>
+
+<script type="text/javascript" src="//dapi.kakao.com/v2/maps/sdk.js?appkey=key"></script>
+
+<script>
+    var mapContainer = document.getElementById('map'),
+        mapOption = { center: new kakao.maps.LatLng(37.566826, 126.9786567), level: 7 };
+
+    var map = new kakao.maps.Map(mapContainer, mapOption);
+
+    var startMarker = null;
+    var endMarker = null;
+    var polyline = null;
+    var startCoord = null;
+
+    kakao.maps.event.addListener(map, 'click', function(mouseEvent) {
+        var latlng = mouseEvent.latLng;
+
+        if (!startCoord) {
+            startCoord = latlng;
+            startMarker = new kakao.maps.Marker({ position: latlng, map: map });
+            document.getElementById('guide').innerHTML = "이제 <b>도착지</b>를 클릭해주세요.";
+            return;
+        }
+
+        if (startCoord && !endMarker) {
+            endMarker = new kakao.maps.Marker({ position: latlng, map: map });
+            document.getElementById('guide').innerText = "경로를 계산 중입니다...";
+
+            findPath(startCoord, latlng);
+        }
+    });
+
+    function findPath(start, end) {
+        const url = `/api/v1/navigation/route?startLat=${start.getLat()}&startLng=${start.getLng()}&endLat=${end.getLat()}&endLng=${end.getLng()}`;
+
+        fetch(url)
+            .then(res => {
+                if (!res.ok) throw new Error("API 호출 실패");
+                return res.json();
+            })
+            .then(data => {
+                document.getElementById('guide').innerText = "경로 계산 완료!";
+                document.getElementById('result').innerText =
+                    `${data.formattedTime} / ${data.distanceMeter}m`;
+
+                if (polyline) polyline.setMap(null);
+
+                var linePath = data.path.map(p => new kakao.maps.LatLng(p.latitude, p.longitude));
+
+                polyline = new kakao.maps.Polyline({
+                    path: linePath,
+                    strokeWeight: 6,
+                    strokeColor: '#FF0000',
+                    strokeOpacity: 0.7,
+                    strokeStyle: 'solid'
+                });
+                polyline.setMap(map);
+            })
+            .catch(err => {
+                alert("길찾기 실패: " + err);
+                resetMap();
+            });
+    }
+
+    function resetMap() {
+        if (startMarker) startMarker.setMap(null);
+        if (endMarker) endMarker.setMap(null);
+        if (polyline) polyline.setMap(null);
+        startMarker = null;
+        endMarker = null;
+        polyline = null;
+        startCoord = null;
+        document.getElementById('guide').innerHTML = "지도에서 <b>출발지</b>를 클릭해주세요.";
+        document.getElementById('result').innerText = "";
+    }
+</script>
+</body>
+</html>

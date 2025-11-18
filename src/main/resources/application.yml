@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: navi-service
+
+kakao:
+  api:
+    key: key
+    base-url: "https://apis-navi.kakaomobility.com"
